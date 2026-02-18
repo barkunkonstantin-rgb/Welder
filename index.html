@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Retro Terminal WebOS</title>
+
+<style>
+:root {
+  --main-color: red;
+}
+
+/* ===== CRT EFFECT ===== */
+
+body {
+  margin: 0;
+  background: black;
+  color: var(--main-color);
+  font-family: "Courier New", monospace;
+  overflow: hidden;
+  text-shadow: 0 0 4px var(--main-color);
+  animation: flicker 0.12s infinite;
+}
+
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255,0,0,0.06),
+    rgba(255,0,0,0.06) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  animation: scanMove 8s linear infinite;
+}
+
+body::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 60%,
+    rgba(0,0,0,0.6) 100%
+  );
+}
+
+@keyframes flicker {
+  0% { opacity: 0.96; }
+  50% { opacity: 1; }
+  100% { opacity: 0.97; }
+}
+
+@keyframes scanMove {
+  0% { background-position: 0 -100%; }
+  100% { background-position: 0 100%; }
+}
+
+/* ===== UI ===== */
+
+#menu {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--main-color);
+}
+
+button {
+  background: black;
+  color: var(--main-color);
+  border: 1px solid var(--main-color);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-weight: bold;
+}
+
+button:hover {
+  background: var(--main-color);
+  color: black;
+}
+
+.window {
+  position: absolute;
+  top: 120px;
+  left: 120px;
+  width: 520px;
+  background: black;
+  border: 1px solid var(--main-color);
+}
+
+.header {
+  padding: 5px;
+  cursor: move;
+  border-bottom: 1px solid var(--main-color);
+  display: flex;
+  justify-content: space-between;
+}
+
+.close {
+  cursor: pointer;
+}
+
+.content {
+  padding: 10px;
+  height: 320px;
+  overflow: auto;
+}
+
+input, textarea, select {
+  background: black;
+  color: var(--main-color);
+  border: 1px solid var(--main-color);
+  width: 100%;
+}
+
+canvas {
+  border: 1px solid var(--main-color);
+  background: black;
+}
+
+/* PLAYER */
+.player-controls {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.player-btn {
+  flex: 1;
+  background: black;
+  border: 1px solid var(--main-color);
+  color: var(--main-color);
+  font-weight: bold;
+  cursor: pointer;
+  padding: 4px;
+  transition: 0.1s;
+}
+
+.player-btn:hover {
+  background: var(--main-color);
+  color: black;
+}
+
+.player-btn:active {
+  transform: scale(0.95);
+}
+
+.now-playing {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+#lockscreen {
+  position: fixed;
+  inset: 0;
+  background: black;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  font-family: monospace;
+  color: red;
+  overflow: hidden;
+}
+
+#lockscreen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: black;
+  opacity: 0.15;
+  filter: contrast(150%) brightness(40%);
+}
+
+.lock-content {
+  position: relative;
+  text-align: center;
+  border: 2px solid red;
+  padding: 40px;
+  background: rgba(0,0,0,0.85);
+}
+
+.lock-title {
+  font-size: 48px;
+  letter-spacing: 5px;
+  margin-bottom: 30px;
+}
+
+.lock-input-wrap {
+  margin-top: 20px;
+}
+
+.lock-input-wrap input {
+  background: black;
+  border: 2px solid red;
+  color: red;
+  padding: 10px;
+  font-size: 18px;
+  width: 250px;
+  outline: none;
+}
+
+.lock-input-wrap button {
+  background: red;
+  border: none;
+  color: black;
+  padding: 12px 20px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-left: 10px;
+}
+
+#lockError {
+  margin-top: 15px;
+  height: 20px;
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+
+
+
+@keyframes shake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-5px); }
+  100% { transform: translateX(0); }
+}
+</style>
+</head>
+<body>
+  <div id="lockscreen">
+  <div class="lock-content">
+    <h1 class="lock-title">Welcome to Welder</h1>
+    <div class="lock-input-wrap">
+      <input type="password" id="lockInput" placeholder="">
+      <button onclick="unlock()">Access</button>
+    </div>
+    <p id="lockError"></p>
+  </div>
+</div>
+
+
+<div id="menu">
+  <div class="Welder">Welder OS</div>
+  <button onclick="openNotes()">Notes</button>
+  <button onclick="openConsole()">Console</button>
+  <button onclick="openCalc()">Calculator</button>
+  <button onclick="openCanvas()">Canvas</button>
+  <button onclick="openPlayer()">Player</button>
+  <button onclick="exportData()">Export</button>
+  <button onclick="importData()">Import</button>
+  <button onclick="changeTheme()">Theme</button>
+</div>
+
+<script>
+let theme = localStorage.getItem("theme") || "red"
+document.documentElement.style.setProperty("--main-color", theme)
+
+function changeTheme() {
+  theme = theme === "red" ? "lime" : "red"
+  document.documentElement.style.setProperty("--main-color", theme)
+  localStorage.setItem("theme", theme)
+}
+
+/* ===== WINDOW SYSTEM ===== */
+
+let zIndex = 1
+
+function bringToFront(win) {
+  win.style.zIndex = ++zIndex
+}
+
+function makeDraggable(win) {
+  const header = win.querySelector(".header")
+  let offsetX, offsetY, isDown = false
+
+  header.onmousedown = e => {
+    bringToFront(win)
+    isDown = true
+    offsetX = e.clientX - win.offsetLeft
+    offsetY = e.clientY - win.offsetTop
+  }
+
+  document.onmouseup = () => isDown = false
+
+  document.onmousemove = e => {
+    document.addEventListener("mouseup", () => isDown = false)
+
+document.addEventListener("mousemove", e => {
+  if (!isDown) return
+  win.style.left = (e.clientX - offsetX) + "px"
+  win.style.top = (e.clientY - offsetY) + "px"
+})
+  }
+}
+
+function createWindow(title, contentHTML) {
+  const win = document.createElement("div")
+  win.className = "window"
+  win.style.zIndex = ++zIndex
+
+  win.innerHTML = `
+    <div class="header">
+      <span>${title}</span>
+      <span class="close">X</span>
+    </div>
+    <div class="content">${contentHTML}</div>
+  `
+
+  win.querySelector(".close").onclick = () => win.remove()
+  win.onclick = () => bringToFront(win)
+
+  document.body.appendChild(win)
+  makeDraggable(win)
+  return win
+}
+
+/* ===== NOTES ===== */
+
+function openNotes() {
+  const data = JSON.parse(localStorage.getItem("notes")) || {
+    personal: "", code: "", prices: ""
+  }
+
+  const win = createWindow("Notes", `
+    <button onclick="switchTab('personal')">Личные</button>
+    <button onclick="switchTab('code')">Код</button>
+    <button onclick="switchTab('prices')">Цены</button>
+    <br><br>
+    <textarea id="noteArea" rows="12"></textarea>
+  `)
+
+  const area = win.querySelector("#noteArea")
+  let current = "personal"
+  area.value = data[current]
+
+  window.switchTab = function(tab) {
+    data[current] = area.value
+    current = tab
+    area.value = data[current]
+  }
+
+  area.oninput = () => {
+    data[current] = area.value
+    localStorage.setItem("notes", JSON.stringify(data))
+  }
+}
+
+/* ===== CONSOLE ===== */
+
+function openConsole() {
+  const win = createWindow("Console", `
+    <div id="output"></div>
+    <input id="cmd">
+  `)
+
+  const output = win.querySelector("#output")
+  const input = win.querySelector("#cmd")
+
+  let history = []
+  let historyIndex = -1
+
+  input.onkeydown = e => {
+    if (e.key === "Enter") {
+      const cmd = input.value
+      history.push(cmd)
+      historyIndex = history.length
+      print("> " + cmd)
+      if (cmd === "help") print("help, clear")
+      if (cmd === "clear") output.innerHTML = ""
+      input.value = ""
+    }
+
+    if (e.key === "ArrowUp") {
+      historyIndex--
+      if (historyIndex >= 0)
+        input.value = history[historyIndex]
+    }
+
+    if (e.key === "ArrowDown") {
+      historyIndex++
+      if (historyIndex < history.length)
+        input.value = history[historyIndex]
+      else input.value = ""
+    }
+  }
+
+  function print(text) {
+    const div = document.createElement("div")
+    div.textContent = text
+    output.appendChild(div)
+  }
+}
+
+/* ===== CALCULATOR ===== */
+
+function openCalc() {
+  createWindow("Calculator", `
+    <input id="calcInput" placeholder="2+2">
+    <button onclick="calc()">=</button>
+    <div id="result"></div>
+  `)
+}
+
+function calc() {
+  const value = document.getElementById("calcInput").value
+  try {
+    document.getElementById("result").textContent = eval(value)
+  } catch {
+    document.getElementById("result").textContent = "Error"
+  }
+}
+
+/* ===== CANVAS ===== */
+
+function openCanvas() {
+  const win = createWindow("Canvas", `
+    <input type="range" id="size" min="1" max="20" value="3">
+    <button onclick="clearCanvas()">Clear</button><br><br>
+    <canvas id="draw" width="400" height="200"></canvas>
+  `)
+
+  const canvas = win.querySelector("#draw")
+  const ctx = canvas.getContext("2d")
+  const saved = localStorage.getItem("canvas")
+
+  if (saved) {
+    const img = new Image()
+    img.src = saved
+    img.onload = () => ctx.drawImage(img, 0, 0)
+  }
+
+  let drawing = false
+
+  canvas.onmousedown = e => {
+  drawing = true
+  ctx.beginPath()
+  ctx.moveTo(e.offsetX, e.offsetY)
+}
+  canvas.onmouseup = () => {
+    drawing = false
+    localStorage.setItem("canvas", canvas.toDataURL())
+  }
+
+  canvas.onmousemove = e => {
+    if (!drawing) return
+    ctx.lineWidth = win.querySelector("#size").value
+    ctx.strokeStyle = theme
+    ctx.lineCap = "round"
+    ctx.lineTo(e.offsetX, e.offsetY)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(e.offsetX, e.offsetY)
+  }
+}
+
+function clearCanvas() {
+  const canvas = document.getElementById("draw")
+  if (!canvas) return
+  const ctx = canvas.getContext("2d")
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  localStorage.removeItem("canvas")
+}
+
+/* ===== PLAYER ===== */
+
+function openPlayer() {
+  const playlist = []
+  let currentIndex = 0
+
+  const win = createWindow("Terminal Player", `
+    <input type="file" id="audioFile" accept="audio/*">
+    <select id="list" size="5"></select>
+
+    <div class="player-controls">
+      <button class="player-btn" id="prevBtn">PREV</button>
+      <button class="player-btn" id="playBtn">PLAY</button>
+      <button class="player-btn" id="pauseBtn">PAUSE</button>
+      <button class="player-btn" id="stopBtn">STOP</button>
+      <button class="player-btn" id="nextBtn">NEXT</button>
+    </div>
+
+    <div class="now-playing" id="nowPlaying">NO TRACK</div>
+
+    <audio id="audio"></audio>
+  `)
+
+  const fileInput = win.querySelector("#audioFile")
+  const list = win.querySelector("#list")
+  const audio = win.querySelector("#audio")
+  const nowPlaying = win.querySelector("#nowPlaying")
+
+  const playBtn = win.querySelector("#playBtn")
+  const pauseBtn = win.querySelector("#pauseBtn")
+  const stopBtn = win.querySelector("#stopBtn")
+  const nextBtn = win.querySelector("#nextBtn")
+  const prevBtn = win.querySelector("#prevBtn")
+
+  function render() {
+    list.innerHTML = ""
+    playlist.forEach((track, i) => {
+      const option = document.createElement("option")
+      option.textContent = track.name
+      option.value = i
+      list.appendChild(option)
+    })
+  }
+
+  function loadTrack(index) {
+    if (!playlist[index]) return
+    currentIndex = index
+    audio.src = playlist[index].url
+    nowPlaying.textContent = "PLAYING: " + playlist[index].name
+    list.value = index
+  }
+
+  fileInput.onchange = e => {
+    const file = e.target.files[0]
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    playlist.push({ name: file.name, url })
+    localStorage.setItem("playlist", JSON.stringify(playlist))
+    render()
+  }
+
+  list.onchange = () => loadTrack(Number(list.value))
+
+  playBtn.onclick = () => {
+    if (!audio.src && playlist.length) loadTrack(0)
+    audio.play()
+  }
+
+  pauseBtn.onclick = () => audio.pause()
+
+  stopBtn.onclick = () => {
+    audio.pause()
+    audio.currentTime = 0
+  }
+
+  nextBtn.onclick = () => {
+    if (!playlist.length) return
+    currentIndex = (currentIndex + 1) % playlist.length
+    loadTrack(currentIndex)
+    audio.play()
+  }
+
+  prevBtn.onclick = () => {
+    if (!playlist.length) return
+    currentIndex = (currentIndex - 1 + playlist.length) % playlist.length
+    loadTrack(currentIndex)
+    audio.play()
+  }
+
+  audio.onended = () => nextBtn.click()
+
+  render()
+}
+
+/* ===== EXPORT / IMPORT ===== */
+
+function exportData() {
+  const data = JSON.stringify(localStorage)
+  const blob = new Blob([data], {type: "application/json"})
+  const a = document.createElement("a")
+  a.href = URL.createObjectURL(blob)
+  a.download = "webos-backup.json"
+  a.click()
+}
+
+function importData() {
+  const input = document.createElement("input")
+  input.type = "file"
+  input.accept = "application/json"
+  input.onchange = e => {
+    const file = e.target.files[0]
+    const reader = new FileReader()
+    reader.onload = () => {
+      const data = JSON.parse(reader.result)
+      Object.keys(data).forEach(key => {
+        localStorage.setItem(key, data[key])
+      })
+      location.reload()
+    }
+    reader.readAsText(file)
+  }
+  input.click()
+}
+function unlock() {
+  const input = document.getElementById("lockInput")
+  const error = document.getElementById("lockError")
+  
+  if (input.value === "Barkun") {
+    document.getElementById("lockscreen").style.transition = "opacity 0.8s"
+    document.getElementById("lockscreen").style.opacity = "0"
+    setTimeout(() => {
+      document.getElementById("lockscreen").remove()
+    }, 800)
+  } else {
+    error.textContent = "ACCESS DENIED"
+    input.classList.add("shake")
+    setTimeout(() => input.classList.remove("shake"), 300)
+  }
+}
+
+document.getElementById("lockInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") unlock()
+})
+
+</script>
+
+</body>
+</html>
